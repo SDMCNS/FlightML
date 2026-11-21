@@ -148,11 +148,55 @@ def test_mandatory_sid_and_star_preservation(dataset):
     assert abs(matching_star_entry["latitude"] - star_entry_pt["latitude"]) < 1e-4
     assert abs(matching_star_entry["longitude"] - star_entry_pt["longitude"]) < 1e-4
 
-    # Intermediate waypoints strictly at optimal cruise FL
+    # Intermediate waypoints reach optimal cruise FL and stay above FL100
     enroute_slice = ideal_df.iloc[len(sid_points) : -len(star_points)]
     assert len(enroute_slice) > 0
-    for _, row in enroute_slice.iterrows():
-        assert row["flight_level"] == metrics.optimal_cruise_fl
+    assert enroute_slice["flight_level"].max() == metrics.optimal_cruise_fl
+    assert enroute_slice["flight_level"].min() >= 100
+
+
+def test_unchangeable_fixes_under_fl100(dataset):
+    """
+    Verify that fixes flown under FL100 are strictly unchangeable:
+    - Departure runway sequencing fixes from takeoff (FL0) to FL100 are preserved.
+    - Arrival runway sequencing fixes from FL100 down to touchdown (FL0) are preserved.
+    - The en-route track above FL100 follows the airway corridor at optimal cruise FL.
+    """
+    flight_id = int(dataset.query("SELECT ectrl_id FROM flights LIMIT 1").iloc[0]["ectrl_id"])
+    trajs = dataset.get_trajectory(flight_id)
+    ref_df = trajs["actual"] if not trajs["actual"].empty else trajs["planned"]
+
+    metrics, ideal_df = get_or_compute_ideal_flight(dataset, flight_id)
+
+    # All initial waypoints in ref_df with FL <= 100 must be in ideal_df
+    dep_ref = []
+    for i in range(len(ref_df)):
+        if int(ref_df.iloc[i]["flight_level"]) <= 100:
+            dep_ref.append(ref_df.iloc[i])
+        else:
+            break
+
+    assert len(dep_ref) >= 2
+    for idx, r in enumerate(dep_ref):
+        assert abs(ideal_df.iloc[idx]["latitude"] - r["latitude"]) < 1e-4
+        assert abs(ideal_df.iloc[idx]["longitude"] - r["longitude"]) < 1e-4
+        assert ideal_df.iloc[idx]["flight_level"] <= 100
+
+    # All final waypoints in ref_df with FL <= 100 down to landing
+    arr_ref = []
+    for i in range(len(ref_df) - 1, -1, -1):
+        if int(ref_df.iloc[i]["flight_level"]) <= 100:
+            arr_ref.append(ref_df.iloc[i])
+        else:
+            break
+    arr_ref.reverse()
+
+    assert len(arr_ref) >= 2
+    for offset, r in enumerate(arr_ref):
+        ideal_idx = len(ideal_df) - len(arr_ref) + offset
+        assert abs(ideal_df.iloc[ideal_idx]["latitude"] - r["latitude"]) < 1e-4
+        assert abs(ideal_df.iloc[ideal_idx]["longitude"] - r["longitude"]) < 1e-4
+        assert ideal_df.iloc[ideal_idx]["flight_level"] <= 100
 
 
 def test_conflict_airspace_closed_firs_avoidance(dataset):

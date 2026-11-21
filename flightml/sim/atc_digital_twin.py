@@ -276,78 +276,62 @@ def extract_mandatory_sid_and_star(
     N = len(traj_df) if traj_df is not None else 0
 
     if N >= 4 and traj_df is not None:
-        sid_max_dist = min(50.0, total_dist_nm * 0.22)
-        star_max_dist = min(60.0, total_dist_nm * 0.25)
-
-        # 1. Identify SID Exit index
-        s_idx = 0
+        # 1. Identify departure fixes under FL100 (strictly unchangeable runway sequencing)
+        dep_indices = []
         for i in range(N):
-            r = traj_df.iloc[i]
-            d = haversine_nm(adep_lat, adep_lon, float(r["latitude"]), float(r["longitude"]))
-            fl = int(r["flight_level"])
-            if d <= sid_max_dist and (fl <= min(180, optimal_cruise_fl) or d <= 18.0):
-                s_idx = i
+            fl = int(traj_df.iloc[i]["flight_level"])
+            if fl <= 100:
+                dep_indices.append(i)
             else:
                 break
-        s_idx = max(1, min(s_idx, N // 3))
+        s_idx = dep_indices[-1] if dep_indices else 0
 
-        # 2. Identify STAR Entry index
-        e_idx = N - 1
+        # 2. Identify arrival fixes under FL100 (strictly unchangeable runway sequencing)
+        arr_indices = []
         for i in range(N - 1, -1, -1):
-            r = traj_df.iloc[i]
-            d = haversine_nm(ades_lat, ades_lon, float(r["latitude"]), float(r["longitude"]))
-            fl = int(r["flight_level"])
-            if d <= star_max_dist and (fl <= min(200, optimal_cruise_fl) or d <= 22.0):
-                e_idx = i
+            fl = int(traj_df.iloc[i]["flight_level"])
+            if fl <= 100:
+                arr_indices.append(i)
             else:
                 break
-        e_idx = min(N - 2, max(e_idx, (N * 2) // 3))
+        arr_indices.reverse()
+        e_idx = arr_indices[0] if arr_indices else N - 1
 
-        # Ensure non-overlapping boundaries
+        # Handle short / low-altitude flights that never exceed FL100
         if s_idx >= e_idx:
-            s_idx = max(0, min(1, N - 2))
-            e_idx = min(N - 1, max(s_idx + 1, N - 2))
+            mid = (s_idx + e_idx) // 2
+            s_idx = max(0, min(mid, N - 2))
+            e_idx = min(N - 1, max(s_idx + 1, mid + 1))
 
         # Extract raw points
-        raw_sid = traj_df.iloc[:s_idx + 1]
-        raw_star = traj_df.iloc[e_idx:]
+        raw_sid = traj_df.iloc[: s_idx + 1]
+        raw_star = traj_df.iloc[e_idx :]
 
-        # Clean STAR to eliminate holding loops (ensure monotonic approach to destination)
-        cleaned_star_rows = []
-        min_d_so_far = float("inf")
-        for _, r in raw_star.iloc[::-1].iterrows():
-            d_dest = haversine_nm(ades_lat, ades_lon, float(r["latitude"]), float(r["longitude"]))
-            if not cleaned_star_rows or d_dest >= min_d_so_far - 1.0:
-                cleaned_star_rows.append(r.to_dict())
-                min_d_so_far = d_dest
-        cleaned_star = cleaned_star_rows[::-1]
-        if len(cleaned_star) < 2:
-            cleaned_star = raw_star.to_dict(orient="records")
-
+        # Fixes flown under FL100 are strictly unchangeable runway sequencing fixes (downwind, base, final)
         sid_points = raw_sid.to_dict(orient="records")
-        star_points = cleaned_star
+        star_points = raw_star.to_dict(orient="records")
 
     else:
-        # Synthesize realistic published-like SID and STAR legs if no radar points exist
+        # Synthesize realistic procedural runway sequencing fixes under FL100
         sid_leg_dist = min(30.0, total_dist_nm * 0.15)
         star_leg_dist = min(35.0, total_dist_nm * 0.18)
 
-        # SID: 4 procedural climb waypoints
+        # SID: 4 procedural climb waypoints under FL100
         sid_points = []
-        for frac, fl in [(0.0, 0), (0.2, 30), (0.55, 80), (1.0, min(140, optimal_cruise_fl))]:
+        for frac, fl in [(0.0, 0), (0.25, 30), (0.6, 65), (1.0, min(100, optimal_cruise_fl))]:
             plat, plon = spherical_intermediate_point(
                 adep_lat, adep_lon, ades_lat, ades_lon,
-                fraction=(frac * sid_leg_dist) / max(1.0, total_dist_nm)
+                fraction=(frac * sid_leg_dist) / max(1.0, total_dist_nm),
             )
             sid_points.append({"latitude": plat, "longitude": plon, "flight_level": int(fl)})
 
-        # STAR: 4 procedural CDO descent waypoints
+        # STAR: 4 procedural CDO descent waypoints under FL100
         star_points = []
-        for frac, fl in [(0.0, min(160, optimal_cruise_fl)), (0.45, 90), (0.8, 35), (1.0, 0)]:
+        for frac, fl in [(0.0, min(100, optimal_cruise_fl)), (0.4, 65), (0.75, 30), (1.0, 0)]:
             eff_frac = 1.0 - ((1.0 - frac) * star_leg_dist) / max(1.0, total_dist_nm)
             plat, plon = spherical_intermediate_point(
                 adep_lat, adep_lon, ades_lat, ades_lon,
-                fraction=max(0.0, min(1.0, eff_frac))
+                fraction=max(0.0, min(1.0, eff_frac)),
             )
             star_points.append({"latitude": plat, "longitude": plon, "flight_level": int(fl)})
 
@@ -573,12 +557,51 @@ def reconstruct_ideal_flight(
                 plat, plon = spherical_intermediate_point(sid_exit[0], sid_exit[1], star_entry[0], star_entry[1], fraction=frac)
                 enroute_pts.append({"latitude": plat, "longitude": plon, "flight_level": cruise_fl})
     else:
-        # Direct orthodromic route is completely viable
-        num_enroute = 12
-        for k in range(1, num_enroute):
-            frac = k / float(num_enroute)
-            plat, plon = spherical_intermediate_point(sid_exit[0], sid_exit[1], star_entry[0], star_entry[1], fraction=frac)
-            enroute_pts.append({"latitude": plat, "longitude": plon, "flight_level": cruise_fl})
+        # Authentic airway route corridor above FL100 (eliminates unrealistic point-to-point straight line)
+        ref_traj = raw_traj if not raw_traj.empty else raw_planned
+        s_exit_idx = len(sid_points) - 1
+        e_entry_idx = len(ref_traj) - len(star_points) if len(ref_traj) >= len(sid_points) + len(star_points) else s_exit_idx + 1
+        enroute_raw = ref_traj.iloc[s_exit_idx + 1 : e_entry_idx] if e_entry_idx > s_exit_idx + 1 else pd.DataFrame()
+
+        if not enroute_raw.empty:
+            # Clean holding loops in en-route segment if present
+            cleaned_enroute = []
+            min_d_dest = float("inf")
+            for _, r in enroute_raw.iloc[::-1].iterrows():
+                d = haversine_nm(ades_lat, ades_lon, float(r["latitude"]), float(r["longitude"]))
+                if not cleaned_enroute or d >= min_d_dest - 2.0:
+                    cleaned_enroute.append(r.to_dict())
+                    min_d_dest = d
+            cleaned_enroute = cleaned_enroute[::-1]
+
+            total_en = len(cleaned_enroute)
+            for k, pt in enumerate(cleaned_enroute):
+                frac = (k + 1) / float(total_en + 1)
+                # CCO climb up to cruise_fl, cruise, then CDO descent to FL100
+                if frac <= 0.20:
+                    fl = 100 + int((frac / 0.20) * (cruise_fl - 100))
+                elif frac >= 0.80:
+                    fl = 100 + int(((1.0 - frac) / 0.20) * (cruise_fl - 100))
+                else:
+                    fl = cruise_fl
+                enroute_pts.append({
+                    "latitude": round(float(pt["latitude"]), 5),
+                    "longitude": round(float(pt["longitude"]), 5),
+                    "flight_level": int(fl),
+                })
+        else:
+            # Fallback if no intermediate waypoints in trajectory (e.g. short 4-waypoint synthetic track)
+            num_enroute = 12
+            for k in range(1, num_enroute):
+                frac = k / float(num_enroute)
+                plat, plon = spherical_intermediate_point(sid_exit[0], sid_exit[1], star_entry[0], star_entry[1], fraction=frac)
+                if frac <= 0.20:
+                    fl = 100 + int((frac / 0.20) * (cruise_fl - 100))
+                elif frac >= 0.80:
+                    fl = 100 + int(((1.0 - frac) / 0.20) * (cruise_fl - 100))
+                else:
+                    fl = cruise_fl
+                enroute_pts.append({"latitude": plat, "longitude": plon, "flight_level": int(fl)})
 
     # Reconstruct en-route distance along the viable enroute path
     enroute_chain = [(sid_exit[0], sid_exit[1])] + [(pt["latitude"], pt["longitude"]) for pt in enroute_pts] + [(star_entry[0], star_entry[1])]

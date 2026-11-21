@@ -47,29 +47,31 @@ $$\text{delayed\_flights}(A, H) \le 5 \implies \text{Operational / Procedural / 
 
 Each flight's ideal trajectory is reconstructed across four operational phases, adhering to a fundamental aviation constraint: **Standard Instrument Departures (SIDs) and Standard Terminal Arrival Routes (STARs) are mandatory terminal procedures that cannot be bypassed**:
 
-### Phase 1: Mandatory Departure SID Procedure
-* Aircraft departing an airport must adhere strictly to the published departure runway geometry and SID waypoints up to the designated **SID exit fix** ($P_{\text{sid\_exit}}$, typically $FL \le 180$, $d \le \min(50\text{ NM}, 0.22 \times \text{dist})$).
+### Phase 1: Unchangeable Departure Fixes Under FL100
+* **Non-Negotiable Runway Sequencing**: All fixes flown under **FL100 (10,000 ft)** on departure are strictly **unchangeable runway sequencing and departure fixes**. They must be flown in the digital twin model *without modification*.
+* Covers runway threshold roll ($FL0$), initial takeoff heading, noise abatement procedures, and SID turns up through the FL100 transition fix ($P_{\text{sid\_exit}}$).
 * Continuous Climb Operations (CCO) are modeled along the SID climb corridor with optimal climb thrust.
 * Pushback is scheduled on-time ($t_{\text{ideal}} = t_{\text{sched}}$) unless the departure hub is in a weather-restricted hour, in which case departure is scheduled into the next available runway slot.
 * Taxi-out delay is eliminated, saving $50-150\text{ kg}$ of ground idle fuel.
 
-### Phase 2: En-Route Free Route Airspace (FRA) & Conflict Airspace Compliance
-* **Reconstruction Domain**: Only the airspace strictly *between* the departure SID exit fix ($P_{\text{sid\_exit}}$) and the arrival STAR entry fix ($P_{\text{star\_entry}}$) is subject to en-route optimization.
+### Phase 2: Authentic Airway Route Navigation Above FL100
+* **No Unrealistic Point-to-Point Straight Lines**: Real air traffic does not fly an artificial ruler-straight line from departure airport to arrival airport. Above FL100, the aircraft follows the authentic en-route airway route corridor established by the filed flight plan (or actual radar track).
+* **Vertical Profile Optimization (CCO / CDO / Cruise)**:
+  * From the departure FL100 exit fix, the aircraft climbs continuously (Continuous Climb Operations) up to its **optimal cruising flight level** ($FL_{\text{opt}}$).
+  * The flight cruises along the airway corridor waypoints at $FL_{\text{opt}}$ (e.g. FL360–FL390 for jets), eliminating low-altitude level-offs and cruise level-caps.
+  * At Top of Descent (ToD), it descends continuously (Continuous Descent Operations) down to FL100 to meet the terminal arrival sequencing fixes.
 * **Ukrainian & Russian Closed FIR Compliance**:
   * For conflict periods (February 2022 onwards, under EASA CZIB and sovereign airspace closures), Ukrainian FIRs (`UKBVFIR`, `UKDVFIR`, `UKFVFIR`, `UKLVFIR`, `UKOVFIR`), Russian FIRs (`UU*`, `UL*`, `UR*`, `US*`, `UN*`, `UE*`, `UH*`, `UI*`, `UW*`, `UMKK`), and Belarusian FIRs (`UMMV`) are essentially closed to international traffic.
-  * **Violation Guard**: The ATC Digital Twin never treats closed FIRs as viable routing space *unless the flight plan legitimately took the aircraft over one of these FIRs to begin with*.
-  * If a naive direct Great Circle arc intersects a closed FIR (e.g. Vilnius $\to$ Athens cutting across Western Ukraine) but the filed flight plan navigated around it, the direct penetration is declared non-viable. The ATC Digital Twin reconstructs the flight along the compliant European bypass corridor (via Poland, Slovakia, Hungary, Romania, Bulgaria, Serbia, etc.) using greedy line-of-sight shortcutting within open airspace at optimal cruise flight level ($FL_{\text{opt}}$).
-* **Orthodromic Geodesy in Open Airspace**: Where no closed airspace is crossed, tactical ATC doglegs and airway zigzagging are replaced with a direct **Great Circle Geodesic arc**:
-  $$s_{\text{enroute}} = 2 R \arcsin \left( \sqrt{\sin^2\left(\frac{\Delta \phi}{2}\right) + \cos \phi_{\text{sid}} \cos \phi_{\text{star}} \sin^2\left(\frac{\Delta \lambda}{2}\right)} \right)$$
-* Intermediate 4D coordinates along this bridge are synthesized at cruise altitude with continuous spatial fidelity.
+  * **Violation Guard**: Closed FIRs are never considered viable routing space unless the flight plan legitimately took the aircraft over one of these FIRs to begin with. Flights that circumvented Ukraine are reconstructed along compliant European bypass corridors (PL, SK, HU, RO, RS, GR, TR).
 * Total reconstructed path distance is:
-  $$\text{dist}_{\text{ideal}} = \text{dist}_{\text{SID}} + \text{dist}_{\text{enroute}} + \text{dist}_{\text{STAR}}$$
+  $$\text{dist}_{\text{ideal}} = \text{dist}_{\text{SID, <FL100}} + \text{dist}_{\text{enroute, >FL100}} + \text{dist}_{\text{STAR, <FL100}}$$
 
-### Phase 3: Mandatory Arrival STAR Procedure & Holding Elimination
-* Arrival aircraft join the published arrival runway transition at the **STAR entry fix** ($P_{\text{star\_entry}}$, typically $FL \le 200$, $d \le \min(60\text{ NM}, 0.25 \times \text{dist})$) and follow the published terminal procedure waypoints down to runway touchdown ($FL=0$).
-* **Holding Stacks Eliminated**: While the spatial geometry of the STAR procedure is preserved, airborne holding loops and tactical circling inside terminal stacks (e.g. Bovingdon, Lambourne, Ockham, Biggin for London Heathrow) are eliminated:
+### Phase 3: Unchangeable Arrival Fixes Under FL100 & Holding Elimination
+* **Non-Negotiable Runway Sequencing**: All fixes flown under **FL100 (10,000 ft)** on arrival down to touchdown ($FL0$) are strictly **unchangeable runway sequencing arrival fixes**. They must be flown in the digital twin model *without modification*.
+* Covers terminal transition from FL100, downwind leg, base leg, final approach fix (FAF), and runway threshold alignment.
+* **Holding Stacks Eliminated**: While the spatial geometry of the arrival sequencing is strictly flown, redundant circular holding loops inside terminal stacks (e.g. Bovingdon, Lambourne, Ockham, Biggin for London Heathrow) are eliminated:
   $$\text{holding\_duration}_{\text{ideal}} = 0.0\text{ min}$$
-* **Continuous Descent Operations (CDO)**: Aircraft fly a smooth, low-noise, idle descent profile along the published STAR waypoints rather than stepped level-offs.
+* **Continuous Descent Operations (CDO)**: Aircraft fly a smooth, low-noise, idle descent profile along the published arrival waypoints rather than stepped level-offs.
 
 ### Phase 4: Vertical Profile Optimization & 4D Deconfliction
 * **Optimal Cruise FL**: Flights cruise at their optimal flight level determined by aircraft category (e.g., A320/B737 at FL360–FL390; widebodies at FL390–FL410), strictly respecting ICAO semicircular rules (Eastbound Odd FL, Westbound Even FL).
