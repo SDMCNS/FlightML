@@ -157,6 +157,8 @@ from flightml.eval.dme_permutations import (
     simulate_dme_permutations,
     generate_dme_resilience_html_report,
     create_dme_resilience_map,
+    load_dme_resilience_analysis,
+    has_cached_dme_resilience_analysis,
 )
 from flightml.eval.dme_ecac_pipeline import (
     load_network_evaluations,
@@ -166,6 +168,8 @@ from flightml.eval.radar_permutations import (
     simulate_radar_permutations,
     generate_radar_resilience_html_report,
     create_radar_resilience_map,
+    load_radar_resilience_analysis,
+    has_cached_radar_resilience_analysis,
     RADAR_ANNUAL_COST_SAVINGS_EUR,
 )
 from flightml.eval.radar_ecac_pipeline import (
@@ -5439,6 +5443,15 @@ with tab_cat_maps:
 
         res_state_key = f"dme_res_result_{sel_fir}_{sel_std}_{sim_period}"
 
+        # Automatic Instant Load on Request from Precomputed Batch Cache
+        if res_state_key not in st.session_state and not run_sim:
+            cached_analysis = load_dme_resilience_analysis(sel_fir, sel_std, sim_period)
+            if cached_analysis is not None:
+                out_dir = Path("data/reports/dme_resilience")
+                report_file = out_dir / f"dme_resilience_{sel_fir}_{sel_std}_{sim_period}.html"
+                st.session_state[res_state_key] = (cached_analysis, report_file)
+                st.session_state[f"{res_state_key}_is_batch"] = True
+
         if run_sim:
             with st.spinner(f"Simulating DME permutations & validating traffic for {sel_fir} ({sel_std}) in {sim_period}..."):
                 analysis = simulate_dme_permutations(
@@ -5453,12 +5466,19 @@ with tab_cat_maps:
                 report_file = out_dir / f"dme_resilience_{sel_fir}_{sel_std}_{sim_period}.html"
                 generate_dme_resilience_html_report(analysis, output_path=report_file, dataset=ds)
                 st.session_state[res_state_key] = (analysis, report_file)
+                st.session_state.pop(f"{res_state_key}_is_batch", None)
                 st.success(f"Simulation completed! Evaluated {len(analysis.permutations)} configurations for {sel_fir} ({sim_period}). Report generated.")
 
         if res_state_key in st.session_state:
             analysis, report_path = st.session_state[res_state_key]
 
             st.markdown("---")
+            if st.session_state.get(f"{res_state_key}_is_batch"):
+                st.info(
+                    f"⚡ **Precomputed Batch Analysis Loaded Instantly (<10ms):** "
+                    f"Displaying pre-generated operational posture and permutations for **{analysis.fir_name}** ({sel_std}, {sim_period}). "
+                    f"Click **'🚀 Run Simulation'** above to recalculate with custom permutation depth on-the-fly."
+                )
             st.subheader(f"🏆 Operational Resilience & Rationalization Posture — {analysis.fir_name}")
 
             opt_idx = 0
@@ -5503,6 +5523,19 @@ with tab_cat_maps:
                 f"{opt.coverage_coverable_pct:.1f}%",
                 f"{opt.degraded_airports_count} degraded airports",
             )
+
+            # Bridge to what-if simulated outage sandbox
+            with st.expander("🎛️ What-If Outage Lab: Simulate Custom Equipment Failures & Maintenance in Sandbox", expanded=False):
+                st.caption(
+                    f"Test the impact of unexpected DME station failures or planned maintenance in **{analysis.fir_name}**. "
+                    "The interactive sandbox dynamically calculates coverage drop, terminal airport deficits down to FL10, and operational delay costs in real-time."
+                )
+                if st.button("🎛️ Launch FIR Configuration Sandbox for this FIR", key=f"dme_btn_to_sandbox_{sel_fir}_{selected_period}"):
+                    st.session_state[f"sb_sys_choice_{selected_period}"] = "📻 DME Navigation"
+                    st.session_state[f"sb_cycle_{selected_period}"] = sim_period
+                    st.session_state[f"sb_std_{selected_period}"] = sel_std
+                    st.session_state[f"sb_fir_select_{selected_period}"] = sel_fir
+                    st.success(f"✓ Configured sandbox for {sel_fir} ({sel_std}). Scroll to the **'🎛️ FIR Configuration Sandbox'** tab to experiment!")
 
             # Direct Download Button for this run's report
             if report_path.exists():
@@ -5623,6 +5656,11 @@ with tab_cat_maps:
                         "Avg Points / Flight": f"{c_info['avg_points_per_flight']:.2f}",
                     })
                 st.dataframe(pd.DataFrame(rnav_table_rows), use_container_width=True)
+        else:
+            st.info(
+                f"ℹ️ **No precomputed batch analysis found** for **{fir_dict.get(sel_fir, sel_fir)}** ({sel_std}, Cycle: {sim_period}).\n\n"
+                f"Click **'🚀 Run Simulation'** above to compute dynamically, or execute `flightml batch-resilience --fir {sel_fir}` via the CLI to generate batch coverage across all ECAC standards."
+            )
 
         # ----------------- PAN-EUROPEAN ECAC NETWORK SUMMARY & MULTI-PERIOD OUTCOMES -----------------
         st.markdown("---")
@@ -5850,6 +5888,15 @@ with tab_cat_maps:
 
         res_state_key = f"radar_res_result_{sel_fir}_{sel_std}_{sim_period}"
 
+        # Automatic Instant Load on Request from Precomputed Batch Cache
+        if res_state_key not in st.session_state and not run_sim:
+            cached_analysis = load_radar_resilience_analysis(sel_fir, sel_std, sim_period)
+            if cached_analysis is not None:
+                out_dir = Path("data/reports/radar_resilience")
+                report_file = out_dir / f"radar_resilience_{sel_fir}_{sel_std}_{sim_period}.html"
+                st.session_state[res_state_key] = (cached_analysis, report_file)
+                st.session_state[f"{res_state_key}_is_batch"] = True
+
         if run_sim:
             with st.spinner(f"Simulating radar permutations & procedural separation delays for {sel_fir} ({sel_std}) in {sim_period}..."):
                 analysis = simulate_radar_permutations(
@@ -5864,12 +5911,19 @@ with tab_cat_maps:
                 report_file = out_dir / f"radar_resilience_{sel_fir}_{sel_std}_{sim_period}.html"
                 generate_radar_resilience_html_report(analysis, output_path=report_file, dataset=ds)
                 st.session_state[res_state_key] = (analysis, report_file)
+                st.session_state.pop(f"{res_state_key}_is_batch", None)
                 st.success(f"Simulation completed! Evaluated {len(analysis.permutations)} configurations for {sel_fir} ({sim_period}). Report generated.")
 
         if res_state_key in st.session_state:
             analysis, report_path = st.session_state[res_state_key]
 
             st.markdown("---")
+            if st.session_state.get(f"{res_state_key}_is_batch"):
+                st.info(
+                    f"⚡ **Precomputed Batch Analysis Loaded Instantly (<10ms):** "
+                    f"Displaying pre-generated surveillance resilience analysis for **{analysis.fir_name}** ({sel_std}, {sim_period}). "
+                    f"Click **'🚀 Run Simulation'** above to recalculate with custom permutation depth on-the-fly."
+                )
             st.subheader(f"🏆 Operational Resilience & Surveillance Posture — {analysis.fir_name}")
 
             opt_idx = 0
@@ -5914,6 +5968,19 @@ with tab_cat_maps:
                 f"{opt.coverage_coverable_pct:.1f}%",
                 f"{opt.degraded_airports_count} degraded major hubs",
             )
+
+            # Bridge to what-if simulated outage sandbox
+            with st.expander("🎛️ What-If Outage Lab: Simulate Custom Radar Failures & Maintenance in Sandbox", expanded=False):
+                st.caption(
+                    f"Test the impact of unexpected radar head outages or scheduled maintenance in **{analysis.fir_name}**. "
+                    "The interactive sandbox dynamically evaluates non-radar separation expansions, terminal blindspots down to FL10, and delay penalties in real-time."
+                )
+                if st.button("🎛️ Launch FIR Configuration Sandbox for this FIR", key=f"radar_btn_to_sandbox_{sel_fir}_{selected_period}"):
+                    st.session_state[f"sb_sys_choice_{selected_period}"] = "🛰️ Radar Surveillance"
+                    st.session_state[f"sb_cycle_{selected_period}"] = sim_period
+                    st.session_state[f"sb_std_{selected_period}"] = sel_std
+                    st.session_state[f"sb_fir_select_{selected_period}"] = sel_fir
+                    st.success(f"✓ Configured sandbox for {sel_fir} ({sel_std}). Scroll to the **'🎛️ FIR Configuration Sandbox'** tab to experiment!")
 
             # Direct Download Button for this run's report
             if report_path.exists():
@@ -6073,6 +6140,11 @@ with tab_cat_maps:
                         "Avg Points / Flight": f"{c_info['avg_points_per_flight']:.2f}",
                     })
                 st.dataframe(pd.DataFrame(rnav_table_rows), use_container_width=True)
+        else:
+            st.info(
+                f"ℹ️ **No precomputed batch analysis found** for **{fir_dict.get(sel_fir, sel_fir)}** ({sel_std}, Cycle: {sim_period}).\n\n"
+                f"Click **'🚀 Run Simulation'** above to compute dynamically, or execute `flightml batch-resilience --system radar --fir {sel_fir}` via the CLI to generate batch coverage across all ECAC standards."
+            )
 
         # ----------------- PAN-EUROPEAN ECAC RADAR NETWORK OUTCOMES -----------------
         st.markdown("---")

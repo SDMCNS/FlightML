@@ -20,6 +20,7 @@ import html
 import json
 import math
 import os
+import pickle
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Any, Literal
@@ -201,6 +202,51 @@ class RadarFIRResilienceAnalysis:
         d["cascaded_adjacent_stations"] = self.cascaded_adjacent_stations or []
         d["cns_joint_summary"] = self.cns_joint_summary
         return d
+
+
+RADAR_ANALYSES_DIR = Path("data/reports/radar_resilience/analyses")
+
+
+def save_radar_resilience_analysis(
+    analysis: RadarFIRResilienceAnalysis,
+    output_dir: Path | str | None = None,
+) -> Path:
+    """Save completed Radar resilience analysis to disk cache (Pickle)."""
+    out_dir = Path(output_dir) if output_dir else RADAR_ANALYSES_DIR
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_file = out_dir / f"{analysis.fir_id}_{analysis.target_standard}_{analysis.period}.pkl"
+    with open(out_file, "wb") as f:
+        pickle.dump(analysis, f, protocol=pickle.HIGHEST_PROTOCOL)
+    return out_file
+
+
+def load_radar_resilience_analysis(
+    fir_id: str,
+    target_standard: str = "VIEW_1",
+    period: str = "202507",
+    analyses_dir: Path | str | None = None,
+) -> RadarFIRResilienceAnalysis | None:
+    """Load precomputed Radar resilience analysis from disk cache."""
+    a_dir = Path(analyses_dir) if analyses_dir else RADAR_ANALYSES_DIR
+    a_file = a_dir / f"{fir_id}_{target_standard}_{period}.pkl"
+    if not a_file.exists():
+        return None
+    try:
+        with open(a_file, "rb") as f:
+            return pickle.load(f)
+    except Exception:
+        return None
+
+
+def has_cached_radar_resilience_analysis(
+    fir_id: str,
+    target_standard: str = "VIEW_1",
+    period: str = "202507",
+    analyses_dir: Path | str | None = None,
+) -> bool:
+    """Check whether precomputed Radar resilience analysis exists on disk."""
+    a_dir = Path(analyses_dir) if analyses_dir else RADAR_ANALYSES_DIR
+    return (a_dir / f"{fir_id}_{target_standard}_{period}.pkl").exists()
 
 
 def _evaluate_single_radar_permutation_coverage(
@@ -1343,6 +1389,11 @@ def simulate_radar_permutations(
     except Exception:
         pass
 
+    try:
+        save_radar_resilience_analysis(analysis_obj)
+    except Exception:
+        pass
+
     return analysis_obj
 
 
@@ -1799,6 +1850,11 @@ def generate_radar_resilience_html_report(
 
     # Maintain strictly one version of this report
     prune_older_report_versions(output_path, prefix)
+
+    try:
+        save_radar_resilience_analysis(analysis)
+    except Exception:
+        pass
 
     opt = selected_permutation or analysis.optimal_permutation or analysis.permutations[0]
 

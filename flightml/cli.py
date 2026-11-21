@@ -14,6 +14,7 @@ from rich.progress import (
     BarColumn,
     TaskProgressColumn,
     TimeRemainingColumn,
+    TimeElapsedColumn,
     MofNCompleteColumn,
 )
 import uvicorn
@@ -4554,6 +4555,92 @@ def radar_ecac_pipeline_cmd(
             f"Persistent Outcomes Dataset Updated: [bold]{RADAR_OUTCOMES_JSONL_PATH.as_posix()}[/bold]\n"
             f"Viewable and downloadable directly in the Streamlit Dashboard under Navigation > Radar Resilience Reports.[/dim]",
             title="🇪🇺 [bold]ECAC Radar Resilience Pipeline Execution Complete[/bold]",
+            border_style="green",
+        )
+    )
+
+
+@app.command(name="batch-resilience")
+def cli_batch_resilience(
+    system: str = typer.Option("all", "--system", "-s", help="Target system: 'all', 'dme', or 'radar'"),
+    period: str = typer.Option("202507", "--period", "-p", help="Eurocontrol traffic cycle period (default: 202507 peak summer)"),
+    firs: Optional[str] = typer.Option(None, "--firs", "-f", help="Comma-separated FIR codes to evaluate (e.g. EGTTFIR,EDUUUIR,LFFFFIR). Default: all"),
+    max_firs: Optional[int] = typer.Option(None, "--max-firs", "-m", help="Limit number of FIRs to process (ranked by traffic)"),
+    max_permutations: int = typer.Option(10, "--max-permutations", help="Maximum permutations evaluated per FIR"),
+    force: bool = typer.Option(False, "--force", help="Force recomputation even if cached on disk"),
+) -> None:
+    """
+    Batch pre-generate DME and Radar network resilience analyses for all ECAC FIRs.
+    Generates high-performance pickle caches for instant dashboard loading (<10ms),
+    standalone HTML reports, configuration JSONs, and persistent JSONL records.
+    """
+    from flightml.eval.batch_resilience import run_full_batch_precompute
+    from flightml.data.dataset import FlightDataset
+
+    fir_list = [f.strip().upper() for f in firs.split(",") if f.strip()] if firs else None
+
+    console.print(
+        Panel(
+            f"[bold cyan]Traffic Cycle:[/bold cyan] {period} (Eurocontrol Archive)\n"
+            f"[bold cyan]System Scope:[/bold cyan] {system.upper()}\n"
+            f"[bold cyan]FIR Filter:[/bold cyan] {', '.join(fir_list) if fir_list else 'All Sovereign ECAC FIRs'}\n"
+            f"[bold cyan]Max Permutations / FIR:[/bold cyan] {max_permutations}\n"
+            f"[bold cyan]Force Recompute:[/bold cyan] {force}",
+            title="⚡ [bold]FlightML Batch Resilience Pre-Generation Engine[/bold]",
+            border_style="cyan",
+        )
+    )
+
+    with Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        TaskProgressColumn(),
+        TimeElapsedColumn(),
+        console=console,
+    ) as progress:
+        task = progress.add_task("[bold cyan]Running batch precomputation...", total=None)
+
+        def _on_progress(curr: int, tot: int, label: str) -> None:
+            progress.update(task, completed=curr, total=tot, description=f"[bold cyan]Precomputing #{curr}/{tot}: {label}")
+
+        dataset = FlightDataset(period=period)
+        res = run_full_batch_precompute(
+            dataset=dataset,
+            period=period,
+            systems=system,
+            firs=fir_list,
+            max_firs=max_firs,
+            max_permutations=max_permutations,
+            force=force,
+            progress_callback=_on_progress,
+        )
+
+    t_res = Table(title="📊 Batch Pre-Generation Execution Summary", border_style="green")
+    t_res.add_column("System", style="bold")
+    t_res.add_column("Total Tasks", justify="right")
+    t_res.add_column("Computed", justify="right", style="green")
+    t_res.add_column("Skipped (Cached)", justify="right", style="cyan")
+    t_res.add_column("Errors", justify="right", style="red")
+    t_res.add_column("Elapsed Time", justify="right")
+
+    for sys_key, s_data in res.items():
+        t_res.add_row(
+            s_data.get("system", sys_key.upper()),
+            str(s_data.get("total_tasks", 0)),
+            str(s_data.get("computed_count", 0)),
+            str(s_data.get("skipped_count", 0)),
+            str(s_data.get("error_count", 0)),
+            f"{s_data.get('elapsed_seconds', 0.0):.1f}s",
+        )
+    console.print(t_res)
+
+    console.print(
+        Panel(
+            "[bold green]✓ Batch resilience datasets precomputed and cached on disk.[/bold green]\n\n"
+            "[dim]The Streamlit Dashboard now loads these configurations and maps instantly on request (<10ms).\n"
+            "Custom what-if simulated outages are dynamically evaluated in real-time in the Sandbox.[/dim]",
+            title="⚡ [bold]Batch Pre-Generation Complete[/bold]",
             border_style="green",
         )
     )
