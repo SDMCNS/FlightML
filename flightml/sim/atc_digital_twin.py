@@ -441,6 +441,8 @@ def reconstruct_ideal_flight(
     flight_dict: dict[str, Any],
     airport_states: dict[tuple[str, str], AirportOperationalState] | None = None,
     fuel_price_eur_per_kg: float | None = None,
+    raw_actual: pd.DataFrame | None = None,
+    raw_planned: pd.DataFrame | None = None,
 ) -> tuple[IdealFlightMetrics, pd.DataFrame]:
     """
     Reconstruct an Ideal 4D flight trajectory for a single flight:
@@ -471,10 +473,13 @@ def reconstruct_ideal_flight(
     cruise_fl = resolve_optimal_cruise_fl(ac_type, gc_dist_nm, initial_bearing)
 
     # Retrieve existing trajectory if available to preserve mandatory SID and STAR routes
-    trajs = dataset.get_trajectory(ectrl_id)
-    raw_actual = trajs.get("actual", pd.DataFrame())
-    raw_planned = trajs.get("planned", pd.DataFrame())
-    raw_traj = raw_actual if not raw_actual.empty else raw_planned
+    if raw_actual is None or raw_planned is None:
+        trajs = dataset.get_trajectory(ectrl_id)
+        if raw_actual is None:
+            raw_actual = trajs.get("actual", pd.DataFrame())
+        if raw_planned is None:
+            raw_planned = trajs.get("planned", pd.DataFrame())
+    raw_traj = raw_actual if (raw_actual is not None and not raw_actual.empty) else (raw_planned if raw_planned is not None else pd.DataFrame())
 
     (
         sid_points,
@@ -869,24 +874,83 @@ def run_digital_twin_simulation(
     except Exception:
         fuel_price = 0.85
 
+    out_prefix = f"{period}_{date}" if date else period
+    metrics_file = DIGITAL_TWIN_DIR / f"atc_twin_{out_prefix}.parquet"
+    trajs_file = DIGITAL_TWIN_DIR / f"atc_twin_trajectories_{out_prefix}.parquet"
+    summary_file = DIGITAL_TWIN_DIR / f"atc_twin_summary_{out_prefix}.json"
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
     metrics_rows: list[dict[str, Any]] = []
-    all_traj_rows: list[dict[str, Any]] = []
+    trajs_writer: pq.ParquetWriter | None = None
+    all_traj_dfs: list[pd.DataFrame] = []
 
-    for idx, (_, flt) in enumerate(flights_df.iterrows(), start=1):
-        if progress_callback and (idx % 100 == 0 or idx == total_flts):
-            progress_callback(idx, total_flts, f"Rebuilding flight #{flt['ectrl_id']} ({flt['adep']}->{flt['ades']})")
+    chunk_size = 2000
+    num_chunks = (total_flts + chunk_size - 1) // chunk_size
 
-        met, traj_df = reconstruct_ideal_flight(
-            dataset=dataset,
-            flight_dict=flt.to_dict(),
-            airport_states=airport_states,
-            fuel_price_eur_per_kg=fuel_price,
-        )
-        metrics_rows.append(met.to_dict())
-        all_traj_rows.extend(traj_df.to_dict(orient="records"))
+    for c_idx in range(num_chunks):
+        c_start = c_idx * chunk_size
+        c_end = min(total_flts, c_start + chunk_size)
+        chunk_df = flights_df.iloc[c_start:c_end]
+        chunk_ids = chunk_df["ectrl_id"].tolist()
+        id_str = ",".join(map(str, chunk_ids))
+
+        act_by_id: dict[int, pd.DataFrame] = {}
+        plan_by_id: dict[int, pd.DataFrame] = {}
+        if chunk_ids:
+            try:
+                act_sub = dataset.query(
+                    f"SELECT ectrl_id, seq_num, time_over, flight_level, latitude, longitude "
+                    f"FROM trajectory_actual WHERE ectrl_id IN ({id_str}) ORDER BY ectrl_id, seq_num"
+                )
+                if not act_sub.empty:
+                    act_by_id = {int(k): v for k, v in act_sub.groupby("ectrl_id")}
+            except Exception:
+                pass
+
+            try:
+                plan_sub = dataset.query(
+                    f"SELECT ectrl_id, seq_num, time_over, flight_level, latitude, longitude "
+                    f"FROM trajectory_planned WHERE ectrl_id IN ({id_str}) ORDER BY ectrl_id, seq_num"
+                )
+                if not plan_sub.empty:
+                    plan_by_id = {int(k): v for k, v in plan_sub.groupby("ectrl_id")}
+            except Exception:
+                pass
+
+        chunk_trajs: list[pd.DataFrame] = []
+        for idx, (_, flt) in enumerate(chunk_df.iterrows(), start=c_start + 1):
+            if progress_callback and (idx % 250 == 0 or idx == total_flts):
+                progress_callback(idx, total_flts, f"Rebuilding flight #{flt['ectrl_id']} ({flt['adep']}->{flt['ades']})")
+
+            fid = int(flt["ectrl_id"])
+            met, traj_df = reconstruct_ideal_flight(
+                dataset=dataset,
+                flight_dict=flt.to_dict(),
+                airport_states=airport_states,
+                fuel_price_eur_per_kg=fuel_price,
+                raw_actual=act_by_id.get(fid),
+                raw_planned=plan_by_id.get(fid),
+            )
+            metrics_rows.append(met.to_dict())
+            if not traj_df.empty:
+                chunk_trajs.append(traj_df)
+
+        if chunk_trajs:
+            chunk_trajs_df = pd.concat(chunk_trajs, ignore_index=True)
+            table = pa.Table.from_pandas(chunk_trajs_df, preserve_index=False)
+            if trajs_writer is None:
+                trajs_writer = pq.ParquetWriter(trajs_file, table.schema, compression="snappy")
+            trajs_writer.write_table(table)
+            if total_flts <= 1000:
+                all_traj_dfs.append(chunk_trajs_df)
+
+    if trajs_writer is not None:
+        trajs_writer.close()
 
     metrics_df = pd.DataFrame(metrics_rows)
-    trajs_df = pd.DataFrame(all_traj_rows)
+    trajs_df = pd.concat(all_traj_dfs, ignore_index=True) if all_traj_dfs else pd.DataFrame()
 
     # 3. Network Aggregation
     tot_dist_saved = float(metrics_df["distance_saved_nm"].sum())
@@ -953,13 +1017,9 @@ def run_digital_twin_simulation(
     )
 
     # 4. Save to Parquet and JSON
-    out_prefix = f"{period}_{date}" if date else period
-    metrics_file = DIGITAL_TWIN_DIR / f"atc_twin_{out_prefix}.parquet"
-    trajs_file = DIGITAL_TWIN_DIR / f"atc_twin_trajectories_{out_prefix}.parquet"
-    summary_file = DIGITAL_TWIN_DIR / f"atc_twin_summary_{out_prefix}.json"
-
     metrics_df.to_parquet(metrics_file, index=False)
-    trajs_df.to_parquet(trajs_file, index=False)
+    if trajs_writer is None:
+        trajs_df.to_parquet(trajs_file, index=False)
     with open(summary_file, "w", encoding="utf-8") as sf:
         json.dump(summary.to_dict(), sf, indent=2)
 
