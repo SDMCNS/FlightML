@@ -147,31 +147,78 @@ from flightml.viz.math_accordions import (
 import flightml.math as fmath
 from flightml.eval.airport_ops import get_airport_operations_report, assess_runways_with_wind
 from flightml.eval.openap_wrap_engine import analyze_flight_wrap_envelope
+import importlib
+
 from flightml.eval.dme_rnav_coverage import get_dme_rnav_coverage_report
 from flightml.eval.radar_coverage import get_radar_coverage_report
 from flightml.eval.ecac_station_rationalization import (
     get_ecac_rationalization_report,
     list_available_ecac_firs,
 )
-from flightml.eval.dme_permutations import (
-    simulate_dme_permutations,
-    generate_dme_resilience_html_report,
-    create_dme_resilience_map,
-    load_dme_resilience_analysis,
-    has_cached_dme_resilience_analysis,
-)
+
+try:
+    from flightml.eval.dme_permutations import (
+        simulate_dme_permutations,
+        generate_dme_resilience_html_report,
+        create_dme_resilience_map,
+        load_dme_resilience_analysis,
+        has_cached_dme_resilience_analysis,
+    )
+except ImportError:
+    try:
+        import flightml.eval.dme_permutations
+        importlib.reload(flightml.eval.dme_permutations)
+        from flightml.eval.dme_permutations import (
+            simulate_dme_permutations,
+            generate_dme_resilience_html_report,
+            create_dme_resilience_map,
+            load_dme_resilience_analysis,
+            has_cached_dme_resilience_analysis,
+        )
+    except Exception:
+        from flightml.eval.dme_permutations import (
+            simulate_dme_permutations,
+            generate_dme_resilience_html_report,
+            create_dme_resilience_map,
+        )
+        load_dme_resilience_analysis = getattr(flightml.eval.dme_permutations, "load_dme_resilience_analysis", lambda *a, **k: None)
+        has_cached_dme_resilience_analysis = getattr(flightml.eval.dme_permutations, "has_cached_dme_resilience_analysis", lambda *a, **k: False)
+
 from flightml.eval.dme_ecac_pipeline import (
     load_network_evaluations,
     OUTCOMES_JSONL_PATH,
 )
-from flightml.eval.radar_permutations import (
-    simulate_radar_permutations,
-    generate_radar_resilience_html_report,
-    create_radar_resilience_map,
-    load_radar_resilience_analysis,
-    has_cached_radar_resilience_analysis,
-    RADAR_ANNUAL_COST_SAVINGS_EUR,
-)
+
+try:
+    from flightml.eval.radar_permutations import (
+        simulate_radar_permutations,
+        generate_radar_resilience_html_report,
+        create_radar_resilience_map,
+        load_radar_resilience_analysis,
+        has_cached_radar_resilience_analysis,
+        RADAR_ANNUAL_COST_SAVINGS_EUR,
+    )
+except ImportError:
+    try:
+        import flightml.eval.radar_permutations
+        importlib.reload(flightml.eval.radar_permutations)
+        from flightml.eval.radar_permutations import (
+            simulate_radar_permutations,
+            generate_radar_resilience_html_report,
+            create_radar_resilience_map,
+            load_radar_resilience_analysis,
+            has_cached_radar_resilience_analysis,
+            RADAR_ANNUAL_COST_SAVINGS_EUR,
+        )
+    except Exception:
+        from flightml.eval.radar_permutations import (
+            simulate_radar_permutations,
+            generate_radar_resilience_html_report,
+            create_radar_resilience_map,
+            RADAR_ANNUAL_COST_SAVINGS_EUR,
+        )
+        load_radar_resilience_analysis = getattr(flightml.eval.radar_permutations, "load_radar_resilience_analysis", lambda *a, **k: None)
+        has_cached_radar_resilience_analysis = getattr(flightml.eval.radar_permutations, "has_cached_radar_resilience_analysis", lambda *a, **k: False)
 from flightml.eval.radar_ecac_pipeline import (
     get_ranked_radar_firs,
     load_radar_network_evaluations,
