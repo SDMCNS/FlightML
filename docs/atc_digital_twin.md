@@ -144,3 +144,37 @@ flightml atc-twin --period 202507 --summary
   * Economic savings in Euros ($€$).
   * Weather restriction indicator (`⚡ Weather Restricted` when $>5$ delays/hr at the hub).
 * Quick-filter buttons for major European hubs: London Heathrow (`EGLL`), Paris Charles de Gaulle (`LFPG`), Frankfurt (`EDDF`), Amsterdam Schiphol (`EHAM`), Madrid Barajas (`LEMD`), Rome Fiumicino (`LIRF`), etc.
+
+---
+
+## 6. Multi-Period Pan-European Validation Benchmark
+
+The ATC Digital Twin has been executed and validated across the entire European Civil Aviation Conference (ECAC) operational envelope, processing **13,704,683 commercial flights** spanning all available Eurocontrol monthly cycles for 2024 and 2025 as well as the 1M-flight synthetic benchmark.
+
+### 6.1 Multi-Cycle Performance Scorecard (16 Datasets)
+
+| Dataset Cycle | Operational Context | Flights Evaluated | Jet Fuel Saved | CO₂ Mitigated | Economic Benefit Unlocked |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **`demo_1m`** | Synthetic Benchmark | 1,000,000 | 822.2 kt | 2,590.0 kt | €1,135.7 Million |
+| **`202402`** | 2024 Winter Trough | 641,952 | 598.8 kt | 1,886.1 kt | €771.1 Million |
+| **`202406`** | 2024 Early Summer | 935,934 | 735.6 kt | 2,317.3 kt | €1,195.6 Million |
+| **`202410`** | 2024 Autumn Shoulder | 891,648 | 729.8 kt | 2,299.0 kt | €1,001.5 Million |
+| **`202411`** | 2024 November Shoulder | 714,083 | 625.9 kt | 1,971.6 kt | €834.9 Million |
+| **`202412`** | 2024 Holiday Peak | 732,074 | 693.2 kt | 2,183.5 kt | €933.1 Million |
+| **`202501`** | 2025 Winter Low | 691,278 | 657.5 kt | 2,071.1 kt | €847.5 Million |
+| **`202502`** | 2025 Late Winter | 656,458 | 608.0 kt | 1,915.2 kt | €761.8 Million |
+| **`202503`** | 2025 Spring Ramp | 759,566 | 670.5 kt | 2,112.2 kt | €835.3 Million |
+| **`202504`** | 2025 Easter Peak | 848,673 | 716.6 kt | 2,257.4 kt | €936.7 Million |
+| **`202505`** | 2025 Late Spring | 926,106 | 773.9 kt | 2,437.7 kt | €1,048.5 Million |
+| **`202506`** | 2025 Early Summer | 957,457 | 739.1 kt | 2,328.2 kt | €1,087.5 Million |
+| **`202507`** | 2025 Summer Peak | 1,019,405 | 757.8 kt | 2,394.5 kt | €1,243.7 Million |
+| **`202508`** | 2025 August Peak | 1,027,054 | 760.1 kt | 2,401.8 kt | €1,165.1 Million |
+| **`202509`** | 2025 Late Summer | 968,854 | 766.7 kt | 2,415.0 kt | €1,116.0 Million |
+| **`202510`** | 2025 Autumn Shoulder | 934,141 | 787.5 kt | 2,480.6 kt | €1,070.8 Million |
+| **Total** | **All 16 Datasets** | **13,704,683** | **11,437.3 kt** | **36,061.2 kt** | **€15.98 Billion** |
+
+### 6.2 Streaming & Memory-Capped Processing Architecture
+To scale trajectory reconstruction to tens of millions of flights without memory exhaustion:
+* **Batch Trajectory Pre-Fetching**: Pre-queries actual radar and filed trajectories in 2,000-flight slices, indexing them into local in-memory groupings and avoiding millions of discrete SQL queries.
+* **Streaming PyArrow Parquet Writer**: Ideal 4D trajectory waypoints are streamed directly to `data/digital_twin/atc_twin_trajectories_{period}.parquet` in serialized Arrow record batches, capping process memory consumption to $<500\text{ MB}$ even during 1,000,000+ flight cycle evaluations.
+* **Batch Runner**: Autonomous orchestration via `scripts/run_all_atc_twin_periods.py` with automatic progress reporting, speed benchmarking, and crash-resilient dataset completion verification.

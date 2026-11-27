@@ -720,6 +720,9 @@ Autonomous prescriptive simulation rebuilding every commercial flight into an id
 - **Three-Way Accounting**: Planned vs Actual vs Ideal metrics for delays, air time, fuel burn, $\text{CO}_2$, and airline operational savings.
 
 ```bash
+# Display existing precomputed network optimization summary without re-running
+flightml atc-twin --period 202507 --summary
+
 # Long-run processing of an entire monthly period
 flightml atc-twin --period 202510
 

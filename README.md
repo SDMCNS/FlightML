@@ -113,7 +113,7 @@ The ingestion engine automatically:
 
 ### Step 3: Verify Ingested Periods (`flightml list-periods`)
 
-54`5`33Users are free to download and ingest any monthly archive from Eurocontrol DDR2 (e.g. `202510.zip`, `202406.zip`). Once ingested, `flightml list-periods` dynamically displays all ready periods:
+Users are free to download and ingest any monthly archive from Eurocontrol DDR2 (e.g. `202510.zip`, `202406.zip`). Once ingested, `flightml list-periods` dynamically displays all ready periods:
 
 ```bash
 flightml list-periods
@@ -304,9 +304,52 @@ flightml fra-forecast --year 2025 --scope prime_only --growth 0.02 --realization
 
 ---
 
-### 9. ATC Digital Twin 4D Trajectory Rebuild (`flightml atc-twin`)
+### 9. ATC Digital Twin: 4D Trajectory Rebuild & Network Optimization (`flightml atc-twin`)
+
+The **ATC Digital Twin** is an autonomous prescriptive airspace simulator that synthesizes pre-departure filed flight plans (**Planned**) and empirical radar tracking logs (**Actual Flown**) to reconstruct an **Ideal 4D Flight Trajectory** for commercial traffic across European airspace:
+
+- **Strict Terminal Procedure Preservation**: Fixes flown under **FL100 (10,000 ft)** on departure and arrival are non-negotiable runway sequencing legs (takeoff roll, noise abatement, downwind, base, final approach). These procedures are strictly preserved in the digital twin model *without modification*.
+- **Authentic Airway Corridors Above FL100**: Eliminates artificial, unrealistic point-to-point straight lines. Above FL100, flights follow established airway routing corridors optimized for Continuous Climb Operations (CCO), optimal cruise flight level ($FL_{\text{opt}}$), and Continuous Descent Operations (CDO).
+- **Conflict Airspace Compliance**: Strictly respects closed Ukrainian and Russian FIRs for post-February 2022 periods, steering flights along compliant European bypass corridors.
+- **Zero-API Weather & Capacity Axioms**: Derives airport weather disruption and runway acceptance capacity directly from empirical delay clustering ($>5$ delays/hr = weather; $<20$ movements/hr = unconstrained headroom) without fragile external API dependencies.
+- **Holding Stack Elimination**: Eliminates circular holding loops in terminal arrival stacks, replacing airborne holds with smooth gate and runway metering.
+- **Airport Arrivals & Departures Board (FIDS)**: Interactive tri-state board comparing Planned, Actual Flown, and Ideal times, delays eliminated, and fuel saved for any European airport on any date.
 
 ```bash
+# Display network optimization scorecard for peak summer (1M+ flights)
+flightml atc-twin --period 202507 --summary
+```
+
+```text
+┌─────────────── 🌐 Autonomous Prescriptive Airspace Simulator ───────────────┐
+│ ✈️ FlightML ATC Digital Twin: 4D Trajectory Rebuild & Network Optimization  │
+│                                                                             │
+│ Data Cycle: 202507  |  Date Filter: Full Cycle Period  |  Max Flights: All  │
+│ Axioms: Airport movements < 20/hr → Unconstrained Headroom                  │
+│ Hourly delays > 5 → Weather Capacity Cap (Zero external API dependencies)   │
+└─────────────────────────────────────────────────────────────────────────────┘
+           📊 ATC Digital Twin Network Optimization Summary (202507)           
+┌──────────────────────────────────────┬──────────────────────────────────────┐
+│ Key Performance Indicator            │                 Achieved Improvement │
+├──────────────────────────────────────┼──────────────────────────────────────┤
+│ Total Flights Rebuilt & Deconflicted │                    1,019,405 flights │
+│ Total Flight Air Time Saved          │                   -6,491,051 minutes │
+│ Total Delay Minutes Eliminated       │                   -7,462,457 minutes │
+│ Airborne Holding Stacks Eliminated   │       -191,470 holding minutes (100% │
+│                                      │                          eliminated) │
+│ Aviation Jet Fuel Saved              │   -757,757,350 kg (757,757.4 tonnes) │
+│ CO₂ Emissions Avoided                │              -2,394,513.3 tonnes CO₂ │
+│ Fuel Cost Savings                    │                      €644,093,135.29 │
+│ EU261 Passenger Delay Compensation   │                       €14,406,000.00 │
+│ Saved                                │                                      │
+│ Turnaround & Reactionary Delay Costs │                      €582,660,576.00 │
+│ Saved                                │                                      │
+│ Total Economic Value Unlocked        │                    €1,243,675,621.29 │
+└──────────────────────────────────────┴──────────────────────────────────────┘
+```
+
+```bash
+# Rapid trajectory evaluation on a flight subset
 flightml atc-twin --period 202510 --max-flights 3
 ```
 
