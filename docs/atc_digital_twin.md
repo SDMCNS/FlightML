@@ -147,34 +147,54 @@ flightml atc-twin --period demo_1m --summary
 
 ---
 
-## 6. Multi-Period Pan-European Validation Benchmark
+## 6. Synthetic Benchmark Validation (`demo_1m`)
 
-The ATC Digital Twin has been executed and validated across the entire European Civil Aviation Conference (ECAC) operational envelope, processing **13,704,683 commercial flights** spanning all available Eurocontrol monthly cycles for 2024 and 2025 as well as the 1M-flight synthetic benchmark.
+The ATC Digital Twin performance, trajectory deconfliction, and economic accounting engines are benchmarked against the standard synthetic **`demo_1m`** dataset (1,000,000 synthetic commercial flights).
 
-### 6.1 Multi-Cycle Performance Scorecard (16 Datasets)
+In compliance with Eurocontrol Research Agreement dissemination rules and commercial confidentiality, public documentation and automated test suites evaluate platform capabilities strictly against the synthetic benchmark rather than proprietary operational traffic records.
 
-| Dataset Cycle | Operational Context | Flights Evaluated | Jet Fuel Saved | CO₂ Mitigated | Economic Benefit Unlocked |
+### 6.1 Benchmark Optimization Scorecard (`demo_1m`)
+
+```bash
+# Inspect generated benchmark dataset summary
+flightml atc-twin --period demo_1m --summary
+```
+
+```text
+┌─────────────── 🌐 Autonomous Prescriptive Airspace Simulator ───────────────┐
+│ ✈️ FlightML ATC Digital Twin: 4D Trajectory Rebuild & Network Optimization  │
+│                                                                             │
+│ Data Cycle: demo_1m  |  Date Filter: Full Cycle Period  |  Max Flights: All │
+│ Traffic                                                                     │
+│ Axioms: Airport movements < 20/hr → Unconstrained Headroom                  │
+│ Hourly delays > 5 → Weather Capacity Cap (Zero external API dependencies)   │
+└─────────────────────────────────────────────────────────────────────────────┘
+          📊 ATC Digital Twin Network Optimization Summary (demo_1m)           
+┌──────────────────────────────────────┬──────────────────────────────────────┐
+│ Key Performance Indicator            │                 Achieved Improvement │
+├──────────────────────────────────────┼──────────────────────────────────────┤
+│ Total Flights Rebuilt & Deconflicted │                    1,000,000 flights │
+│ Total Flight Air Time Saved          │                   -8,371,372 minutes │
+│ Total Delay Minutes Eliminated       │                   -5,434,811 minutes │
+│ Airborne Holding Stacks Eliminated   │       -177,227 holding minutes (100% │
+│                                      │                          eliminated) │
+│ Aviation Jet Fuel Saved              │   -822,247,276 kg (822,247.3 tonnes) │
+│ CO₂ Emissions Avoided                │              -2,598,301.4 tonnes CO₂ │
+│ Fuel Cost Savings                    │                      €698,909,582.47 │
+│ EU261 Passenger Delay Compensation   │                        €5,509,000.00 │
+│ Saved                                │                                      │
+│ Turnaround & Reactionary Delay Costs │                      €428,878,675.30 │
+│ Saved                                │                                      │
+│ Total Economic Value Unlocked        │                    €1,135,702,655.36 │
+└──────────────────────────────────────┴──────────────────────────────────────┘
+```
+
+| Benchmark Dataset | Scope | Flights Evaluated | Jet Fuel Saved | CO₂ Mitigated | Economic Benefit Unlocked |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| **`demo_1m`** | Synthetic Benchmark | 1,000,000 | 822.2 kt | 2,590.0 kt | €1,135.7 Million |
-| **`202402`** | 2024 Winter Trough | 641,952 | 598.8 kt | 1,886.1 kt | €771.1 Million |
-| **`202406`** | 2024 Early Summer | 935,934 | 735.6 kt | 2,317.3 kt | €1,195.6 Million |
-| **`202410`** | 2024 Autumn Shoulder | 891,648 | 729.8 kt | 2,299.0 kt | €1,001.5 Million |
-| **`202411`** | 2024 November Shoulder | 714,083 | 625.9 kt | 1,971.6 kt | €834.9 Million |
-| **`202412`** | 2024 Holiday Peak | 732,074 | 693.2 kt | 2,183.5 kt | €933.1 Million |
-| **`202501`** | 2025 Winter Low | 691,278 | 657.5 kt | 2,071.1 kt | €847.5 Million |
-| **`202502`** | 2025 Late Winter | 656,458 | 608.0 kt | 1,915.2 kt | €761.8 Million |
-| **`202503`** | 2025 Spring Ramp | 759,566 | 670.5 kt | 2,112.2 kt | €835.3 Million |
-| **`202504`** | 2025 Easter Peak | 848,673 | 716.6 kt | 2,257.4 kt | €936.7 Million |
-| **`202505`** | 2025 Late Spring | 926,106 | 773.9 kt | 2,437.7 kt | €1,048.5 Million |
-| **`202506`** | 2025 Early Summer | 957,457 | 739.1 kt | 2,328.2 kt | €1,087.5 Million |
-| **`202507`** | 2025 Summer Peak | 1,019,405 | 757.8 kt | 2,394.5 kt | €1,243.7 Million |
-| **`202508`** | 2025 August Peak | 1,027,054 | 760.1 kt | 2,401.8 kt | €1,165.1 Million |
-| **`202509`** | 2025 Late Summer | 968,854 | 766.7 kt | 2,415.0 kt | €1,116.0 Million |
-| **`202510`** | 2025 Autumn Shoulder | 934,141 | 787.5 kt | 2,480.6 kt | €1,070.8 Million |
-| **Total** | **All 16 Datasets** | **13,704,683** | **11,437.3 kt** | **36,061.2 kt** | **€15.98 Billion** |
+| **`demo_1m`** | Synthetic European Benchmark | 1,000,000 | 822.2 kt | 2,598.3 kt | €1,135.7 Million |
 
 ### 6.2 Streaming & Memory-Capped Processing Architecture
-To scale trajectory reconstruction to tens of millions of flights without memory exhaustion:
+To scale trajectory reconstruction across massive datasets without memory exhaustion:
 * **Batch Trajectory Pre-Fetching**: Pre-queries actual radar and filed trajectories in 2,000-flight slices, indexing them into local in-memory groupings and avoiding millions of discrete SQL queries.
 * **Streaming PyArrow Parquet Writer**: Ideal 4D trajectory waypoints are streamed directly to `data/digital_twin/atc_twin_trajectories_{period}.parquet` in serialized Arrow record batches, capping process memory consumption to $<500\text{ MB}$ even during 1,000,000+ flight cycle evaluations.
 * **Batch Runner**: Autonomous orchestration via `scripts/run_all_atc_twin_periods.py` with automatic progress reporting, speed benchmarking, and crash-resilient dataset completion verification.
