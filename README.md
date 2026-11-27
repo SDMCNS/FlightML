@@ -316,41 +316,41 @@ The **ATC Digital Twin** is an autonomous prescriptive airspace simulator that s
 - **Airport Arrivals & Departures Board (FIDS)**: Interactive tri-state board comparing Planned, Actual Flown, and Ideal times, delays eliminated, and fuel saved for any European airport on any date.
 
 ```bash
-# Display network optimization scorecard for peak summer (1M+ flights)
-flightml atc-twin --period 202507 --summary
+# Display network optimization scorecard for benchmark dataset (1M flights)
+flightml atc-twin --period demo_1m --summary
 ```
 
 ```text
 ┌─────────────── 🌐 Autonomous Prescriptive Airspace Simulator ───────────────┐
 │ ✈️ FlightML ATC Digital Twin: 4D Trajectory Rebuild & Network Optimization  │
 │                                                                             │
-│ Data Cycle: 202507  |  Date Filter: Full Cycle Period  |  Max Flights: All  │
+│ Data Cycle: demo_1m  |  Date Filter: Full Cycle Period  |  Max Flights: All │
 │ Axioms: Airport movements < 20/hr → Unconstrained Headroom                  │
 │ Hourly delays > 5 → Weather Capacity Cap (Zero external API dependencies)   │
 └─────────────────────────────────────────────────────────────────────────────┘
-           📊 ATC Digital Twin Network Optimization Summary (202507)           
+          📊 ATC Digital Twin Network Optimization Summary (demo_1m)           
 ┌──────────────────────────────────────┬──────────────────────────────────────┐
 │ Key Performance Indicator            │                 Achieved Improvement │
 ├──────────────────────────────────────┼──────────────────────────────────────┤
-│ Total Flights Rebuilt & Deconflicted │                    1,019,405 flights │
-│ Total Flight Air Time Saved          │                   -6,491,051 minutes │
-│ Total Delay Minutes Eliminated       │                   -7,462,457 minutes │
-│ Airborne Holding Stacks Eliminated   │       -191,470 holding minutes (100% │
+│ Total Flights Rebuilt & Deconflicted │                    1,000,000 flights │
+│ Total Flight Air Time Saved          │                   -8,371,372 minutes │
+│ Total Delay Minutes Eliminated       │                   -5,434,811 minutes │
+│ Airborne Holding Stacks Eliminated   │       -177,227 holding minutes (100% │
 │                                      │                          eliminated) │
-│ Aviation Jet Fuel Saved              │   -757,757,350 kg (757,757.4 tonnes) │
-│ CO₂ Emissions Avoided                │              -2,394,513.3 tonnes CO₂ │
-│ Fuel Cost Savings                    │                      €644,093,135.29 │
-│ EU261 Passenger Delay Compensation   │                       €14,406,000.00 │
+│ Aviation Jet Fuel Saved              │   -822,247,276 kg (822,247.3 tonnes) │
+│ CO₂ Emissions Avoided                │              -2,598,301.4 tonnes CO₂ │
+│ Fuel Cost Savings                    │                      €698,909,582.47 │
+│ EU261 Passenger Delay Compensation   │                        €5,509,000.00 │
 │ Saved                                │                                      │
-│ Turnaround & Reactionary Delay Costs │                      €582,660,576.00 │
+│ Turnaround & Reactionary Delay Costs │                      €428,878,675.30 │
 │ Saved                                │                                      │
-│ Total Economic Value Unlocked        │                    €1,243,675,621.29 │
+│ Total Economic Value Unlocked        │                    €1,135,702,655.36 │
 └──────────────────────────────────────┴──────────────────────────────────────┘
 ```
 
 ```bash
 # Rapid trajectory evaluation on a flight subset
-flightml atc-twin --period 202510 --max-flights 3
+flightml atc-twin --period demo_1m --max-flights 3
 ```
 
 ```text

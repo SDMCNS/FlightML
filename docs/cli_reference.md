@@ -721,16 +721,16 @@ Autonomous prescriptive simulation rebuilding every commercial flight into an id
 
 ```bash
 # Display existing precomputed network optimization summary without re-running
-flightml atc-twin --period 202507 --summary
+flightml atc-twin --period demo_1m --summary
 
-# Long-run processing of an entire monthly period
-flightml atc-twin --period 202510
+# Long-run processing of an entire dataset
+flightml atc-twin --period demo_1m
 
-# Single calendar date batch with flight limit
-flightml atc-twin --period 202510 --date 2025-10-15 --max-flights 500
+# Single batch execution with flight limit
+flightml atc-twin --period demo_1m --max-flights 500
 
 # Machine-readable JSON output for automated pipelines
-flightml atc-twin --period 202510 --max-flights 10 --json
+flightml atc-twin --period demo_1m --max-flights 10 --json
 ```
 
 ```text

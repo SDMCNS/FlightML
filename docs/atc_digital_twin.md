@@ -103,14 +103,14 @@ $$\mathbf{Planned} \longleftrightarrow \mathbf{Actual\ Flown} \longleftrightarro
 The CLI provides long-run processing of Eurocontrol traffic cycles:
 
 ```bash
-# Run ATC Digital Twin on peak summer period (202507) across all flights
-flightml atc-twin --period 202507
+# Run ATC Digital Twin on benchmark dataset (demo_1m) across all flights
+flightml atc-twin --period demo_1m
 
-# Run on a specific date with a batch limit for rapid inspection
-flightml atc-twin --period 202507 --date 2025-07-15 --max-flights 500
+# Run with a batch limit for rapid inspection
+flightml atc-twin --period demo_1m --max-flights 500
 
-# Inspect generated dataset output
-flightml atc-twin --period 202507 --summary
+# Inspect generated dataset output summary
+flightml atc-twin --period demo_1m --summary
 ```
 
 ### Generated Datasets
