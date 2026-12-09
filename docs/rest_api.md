@@ -337,3 +337,13 @@ Assess multi-leg flight journey delay risk, transfer hub missed connection proba
 }
 ```
 
+---
+
+## 10. Standalone Stakeholder Dashboard Endpoints
+
+For interactive web SPAs and programmatic parameter tuning, see [Standalone Stakeholder Dashboards](stakeholder_dashboards.md):
+
+- **FRA Stakeholder Dashboard (`/api/v1/fra-dashboard`)**: `/overview`, `/firs`, `/countries`, `/boundaries`, `/boundaries/geometry`, `/boundaries/{pair_id}/monthly`, `/boundaries/{pair_id}/forecast`, `/firs/{fir_id}/geometry`, `/flights`, `/flights/{period}/{ectrl_id}`. Supports optional in-session formula overrides (`realization_rate`, `cruise_tas_kts`, `kg_fuel_per_nm`, `co2_per_kg_fuel`, `jet_a_eur_per_kg`, `saf_lifecycle_reduction`).
+- **TOC/TOD Vertical Optimiser (`/api/v1/vertical-optimiser`)**: `/periods`, `/city-pairs`, `/firs`, `/firs/geometry`, `/firs/{fir_id}/evolution`, `/city-pairs/{adep}/{ades}/flights`, `/flights/{ectrl_id}/vsd`, `/flights/{ectrl_id}/weather`. Supports optional in-session formula overrides (`level_off_fuel_kg`, `hold_fuel_kg_per_min`, `cruise_burn_share`, `cap_penalty_per_fl`, `max_cap_penalty`, `co2_per_kg_fuel`, `jet_a_eur_per_kg`, `interruption_lvl_weight`, `interruption_cap_weight`).
+
+

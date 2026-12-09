@@ -76,6 +76,8 @@ from flightml.eval.longitudinal import LongitudinalEngine
 from flightml.models.airspace_forecaster import AirspaceForecaster
 from flightml.eval.airline_economics import AirlineEconomicsEngine
 from flightml.models.delay_contagion_graph import DelayContagionGraphEngine
+from flightml.api.routers.fra_stakeholder import router as fra_stakeholder_router
+from flightml.api.routers.toc_tod_optimiser import router as toc_tod_router
 
 app = FastAPI(
     title="FlightML API",
@@ -102,6 +104,25 @@ if os.path.isdir(frontend_dist):
         return RedirectResponse(url="/cockpit/")
 
     app.mount("/cockpit", StaticFiles(directory=frontend_dist, html=True), name="cockpit")
+
+app.include_router(fra_stakeholder_router)
+app.include_router(toc_tod_router)
+
+fra_frontend_dist = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend-fra", "dist"))
+if os.path.isdir(fra_frontend_dist):
+    @app.get("/fra-dashboard")
+    def fra_dashboard_redirect():
+        return RedirectResponse(url="/fra-dashboard/")
+
+    app.mount("/fra-dashboard", StaticFiles(directory=fra_frontend_dist, html=True), name="fra-dashboard")
+
+vertical_frontend_dist = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend-vertical", "dist"))
+if os.path.isdir(vertical_frontend_dist):
+    @app.get("/toc-tod-optimiser")
+    def vertical_optimiser_redirect():
+        return RedirectResponse(url="/toc-tod-optimiser/")
+
+    app.mount("/toc-tod-optimiser", StaticFiles(directory=vertical_frontend_dist, html=True), name="toc-tod-optimiser")
 
 # Global singletons
 _dataset: FlightDataset | None = None

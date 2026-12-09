@@ -76,3 +76,7 @@ docs/v4_plan.md
 # Frontend (Node / Vite)
 frontend/node_modules/
 frontend/dist/
+frontend-fra/node_modules/
+frontend-fra/dist/
+frontend-vertical/node_modules/
+frontend-vertical/dist/
